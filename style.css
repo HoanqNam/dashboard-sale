@@ -51,3 +51,5 @@ tr:last-child td{border-bottom:0}
 details{margin-top:28px;color:var(--cds-text-secondary)}
 summary{cursor:pointer}
 [hidden]{display:none!important}
+
+.pc .bc>h3{margin:18px 0 8px}.pc .bc ul{margin:0;padding-left:20px}.pc .bc li{margin:0 0 6px}.pc .bc [data-source^=bc_so] td{font-size:18px}.pc .bc [data-source^=bc_so] td:nth-child(n+5){font-weight:700}.pc .bc details{margin-top:14px}

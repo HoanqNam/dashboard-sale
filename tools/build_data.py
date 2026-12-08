@@ -3,7 +3,8 @@
 
 Dùng:
   python3 tools/build_data.py --chat tab_2026-11.json [tab_khac.json ...] \
-      --phan-tich phan_tich.json --danh-gia danh_gia.json --out data.json
+      --phan-tich phan_tich.json --danh-gia danh_gia.json \
+      [--bao-cao bao_cao.json --bo-qua bo_qua_cham.json --nhan-su nhan_su.json] --out data.json
 
 Mỗi file đầu vào là kết quả get_values của Google Sheets: {"range":..., "values":[[...],...]}
 (đúng định dạng file mà công cụ lưu ra). --chat có thể truyền nhiều tab tháng.
@@ -43,11 +44,52 @@ def mask_phone(c):
     return '0000000000'
 
 
+def team_by_day(ns, phan_tich):
+    """Gộp tab nhan_su thành số của CẢ ĐỘI theo ngày. Không giữ tên nhân viên, tên khách, nhận xét."""
+    def num(x):
+        try:
+            return float(str(x).replace(',', '.'))
+        except ValueError:
+            return 0.0
+    pt = {}
+    for r in phan_tich[1:]:
+        r = list(r) + [''] * (25 - len(r))
+        pt[(r[0], r[1], r[2])] = r
+    days, seen = {}, set()
+    for r in ns[1:]:
+        r = list(r) + [''] * (9 - len(r))
+        key = (r[0], r[1], r[2])
+        if not r[0] or key + (r[3],) in seen:
+            continue
+        seen.add(key + (r[3],))
+        d = days.setdefault(r[0], {'khach': {}, 'diem': 0.0, 'cham': 0, 'ph': []})
+        c = d['khach'].setdefault(key, [0, 0])
+        c[0] = max(c[0], int(num(r[4])))
+        c[1] = max(c[1], int(num(r[5])))
+        if num(r[6]) > 0:
+            d['ph'].append(round(num(r[7]) / num(r[6]), 2))
+        if str(r[8]).strip():
+            d['diem'] += num(r[8])
+            d['cham'] += 1
+    out = [['Ngày', 'Khách', 'Đơn', 'Mời chốt', 'Đơn hủy', 'Cần follow-up', 'Đã follow-up', 'Tổng điểm', 'Số đoạn chấm', 'Phút mỗi lượt']]
+    for day, d in days.items():
+        rows = [(g, m, pt.get(k)) for k, (g, m) in d['khach'].items()]
+        need = [a for _, _, a in rows if a and a[12] == '1']
+        out.append([day, len(rows), sum(g for g, _, _ in rows), sum(m for _, m, _ in rows),
+                    sum(1 for g, _, a in rows if g and a and a[20] == '1'), len(need),
+                    sum(1 for a in need if a[13] == '1'), round(d['diem'], 1), d['cham'],
+                    ';'.join(str(x) for x in sorted(d['ph']))])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--chat', nargs='+', required=True)
     ap.add_argument('--phan-tich', required=True)
     ap.add_argument('--danh-gia', required=True)
+    ap.add_argument('--bao-cao')
+    ap.add_argument('--bo-qua')
+    ap.add_argument('--nhan-su', help='tab nhan_su; chỉ xuất số gộp cả đội theo ngày, không xuất tên')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
 
@@ -93,6 +135,24 @@ def main():
         'danh_gia': {'values': danh_gia},
         'tabs': {'sheets': [{'properties': {'title': t}} for t in sorted(tabs)]},
     }
+    # Ba phần dưới là tuỳ chọn: không truyền thì giữ lại phần đã có trong file --out cũ
+    try:
+        old = json.load(open(a.out, encoding='utf-8'))
+    except (OSError, ValueError):
+        old = {}
+    if a.bao_cao:
+        v = load_values(a.bao_cao)
+        out['bao_cao'] = {'values': v[:1] + [[scrub(x) if i >= 2 else x for i, x in enumerate(r)] for r in v[1:] if r]}
+    elif 'bao_cao' in old:
+        out['bao_cao'] = old['bao_cao']
+    if a.bo_qua:
+        out['bo_qua'] = {'values': load_values(a.bo_qua)}
+    elif 'bo_qua' in old:
+        out['bo_qua'] = old['bo_qua']
+    if a.nhan_su:
+        out['doi_sale'] = {'values': team_by_day(load_values(a.nhan_su), phan_tich)}
+    elif 'doi_sale' in old:
+        out['doi_sale'] = old['doi_sale']
     s = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
 
     # Kiểm tra cuối: không được còn dãy số giống SĐT (trừ mặt nạ 0000000000)
