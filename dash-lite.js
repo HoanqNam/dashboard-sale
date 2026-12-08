@@ -58,7 +58,7 @@
     init:function(data){
       srcRaw.chat=data.chat;srcRaw.chat0=data.chat;
       srcRaw.phan_tich=data.phan_tich;srcRaw.danh_gia=data.danh_gia;srcRaw.tabs=data.tabs;
-      srcRaw.bao_cao=data.bao_cao||{values:[]};srcRaw.bo_qua=data.bo_qua||{values:[]};srcRaw.doi_sale=data.doi_sale||{values:[]};
+      srcRaw.bao_cao=data.bao_cao||{values:[]};srcRaw.bo_qua=data.bo_qua||{values:[]};srcRaw.doi_sale=data.doi_sale||{values:[]};srcRaw.nhan_su=data.nhan_su||{values:[]};
     },
     start:function(){started=true;refresh();window.addEventListener('resize',function(){drawAll()})}
   };

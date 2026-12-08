@@ -90,6 +90,7 @@ def main():
     ap.add_argument('--bao-cao')
     ap.add_argument('--bo-qua')
     ap.add_argument('--nhan-su', help='tab nhan_su; chỉ xuất số gộp cả đội theo ngày, không xuất tên')
+    ap.add_argument('--ten-nhan-su', action='store_true', help='xuất thêm từng dòng có tên nhân viên, tên khách, điểm (không có nhận xét); người dùng yêu cầu 08/12/2026')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
 
@@ -153,6 +154,11 @@ def main():
         out['doi_sale'] = {'values': team_by_day(load_values(a.nhan_su), phan_tich)}
     elif 'doi_sale' in old:
         out['doi_sale'] = old['doi_sale']
+    if a.nhan_su and a.ten_nhan_su:
+        v = load_values(a.nhan_su)
+        out['nhan_su'] = {'values': [[scrub(x) if i in (1, 3) else x for i, x in enumerate((list(r) + [''] * 9)[:9])] for r in v if r]}
+    elif 'nhan_su' in old:
+        out['nhan_su'] = old['nhan_su']
     s = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
 
     # Kiểm tra cuối: không được còn dãy số giống SĐT (trừ mặt nạ 0000000000)
